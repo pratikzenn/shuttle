@@ -34,7 +34,7 @@ Each install records its manifest version in `components/installed.json`, and Se
 
 Publish component archives with `./scripts/publish-components.sh` (CI: `.github/workflows/publish-components.yml` on `v*` tags).
 
-Local development still uses repo `connectors/` when running `npm run tauri dev` (debug fallback).
+`npm run tauri dev` (any debug build) runs the connector scripts in the repo's `connectors/`, even if an installed build has downloaded scripts into the same data directory.
 
 | Component | Build / fetch helper |
 | --- | --- |
@@ -47,6 +47,16 @@ Local development still uses repo `connectors/` when running `npm run tauri dev`
 On Windows x86-64, `connectors/tdlib/fetch.sh` takes `tdjson.dll` and the OpenSSL, zlib and C++ runtime DLLs it needs from the `tdjson` wheel on PyPI (checked against PyPI's SHA-256), because the `aiotdlib` releases have no Windows build. PyPI has no Windows arm64 wheel, so Telegram is not offered on Windows arm64 until TDLib is built for it.
 
 GOWA is pinned to one release (`GOWA_PINNED_VERSION` in `connectors/gowa/fetch.sh`), and each archive is checked against `connectors/gowa/checksums.txt`. `SHUTTLE_GOWA_VERSION` fetches another tag, which is installed without a checksum check. The pinned release has no Windows arm64 build, so `fetch.sh` cannot get GOWA on Windows arm64 and `publish-components.sh` skips it there. WhatsApp cannot run on Windows arm64 until the pin moves to a release that has that build.
+
+## Instagram media and stories
+
+The connector reports each shared or directly sent photo, video or voice message as media, with the share's permalink, author and caption (`share_url`, `share_kind`, `share_author`, `share_caption`). Previews download in the background, newest first. A shared post or reel downloads only on click, because it costs an Instagram API call; directly sent media follows the auto-download settings. `connectors/instagram/<account>/media_refs.json` remembers how to fetch each file across restarts. Files are only fetched over HTTPS from Instagram's CDNs into the account's media cache. Disappearing media is never downloaded.
+
+Beside a shared post or reel, the details panel talks to the connector with `media_social` requests (`stats`, `like`, `collections`, `save`, `comments`, `replies`, `comment`, `share`), answered by `media.social` events. Counts are stored in the message's `social` metadata and are only those Instagram returned to the signed-in account; when the author hides public counts the panel says so. The connector logs the count fields of each answer (`[instagram] post counts: …`). Instagram has one level of replies, so answering a reply posts into its thread with a mention. Actions run only on a click and are never retried automatically. Reposting is not offered, because the Instagram library has no call for it.
+
+When a request fails because Instagram wants a login, the connector checks the session; if that fails too, the account goes to `awaiting_auth`. "Log in again" sends `fresh_login` (used once, never stored) so the saved session is replaced, keeping the same device identity.
+
+Stories use the same `status.feed` / `status.media` events as WhatsApp status: up to 40 authors, refreshed every 15 minutes, never marked as seen. Downloaded story files are removed after 48 hours. The behaviour is the same on Linux, Windows and macOS.
 
 ## Media, saving and file-manager integration
 

@@ -12,6 +12,13 @@ fn main() {
     emit_embedded("SHUTTLE_TELEGRAM_API_HASH", "SHUTTLE_TELEGRAM_API_HASH");
     println!("cargo:rerun-if-env-changed=SHUTTLE_TELEGRAM_API_ID");
     println!("cargo:rerun-if-env-changed=SHUTTLE_TELEGRAM_API_HASH");
+    emit_embedded("SHUTTLE_GOOGLE_CLIENT_ID", "SHUTTLE_GOOGLE_CLIENT_ID");
+    emit_embedded(
+        "SHUTTLE_GOOGLE_CLIENT_SECRET",
+        "SHUTTLE_GOOGLE_CLIENT_SECRET",
+    );
+    println!("cargo:rerun-if-env-changed=SHUTTLE_GOOGLE_CLIENT_ID");
+    println!("cargo:rerun-if-env-changed=SHUTTLE_GOOGLE_CLIENT_SECRET");
     emit_embedded("SHUTTLE_COMPONENTS_BASE_URL", "SHUTTLE_COMPONENTS_BASE_URL");
     println!("cargo:rerun-if-env-changed=SHUTTLE_COMPONENTS_BASE_URL");
     tauri_build::build()

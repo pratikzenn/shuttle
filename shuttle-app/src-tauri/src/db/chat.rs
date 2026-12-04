@@ -269,6 +269,21 @@ fn is_placeholder_body(body: &str) -> bool {
             | "[location]"
             | "[poll]"
             | "[contact]"
+            // Instagram item types, stored before that connector described the media.
+            | "[media]"
+            | "[media share]"
+            | "[clip]"
+            | "[xma clip]"
+            | "[xma media share]"
+            | "[xma story share]"
+            | "[xma reel mention]"
+            | "[xma felix share]"
+            | "[generic xma]"
+            | "[reel share]"
+            | "[story share]"
+            | "[felix share]"
+            | "[voice media]"
+            | "[raven media]"
     )
 }
 

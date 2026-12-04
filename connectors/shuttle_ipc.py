@@ -7,6 +7,7 @@ import json
 import os
 import stat
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,9 +19,14 @@ def log(prefix: str, msg: str) -> None:
     sys.stderr.flush()
 
 
+_send_lock = threading.Lock()
+
+
 def send(msg: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(msg, default=str) + "\n")
-    sys.stdout.flush()
+    line = json.dumps(msg, default=str) + "\n"
+    with _send_lock:
+        sys.stdout.write(line)
+        sys.stdout.flush()
 
 
 def read_line() -> Optional[dict[str, Any]]:
@@ -47,6 +53,15 @@ def account_dir(connector_id: str, account_id: str) -> Path:
     p = data_dir() / "connectors" / connector_id / account_id
     secure_mkdir(p)
     return p
+
+
+def account_media_dir(account_id: str, sub: str) -> Path:
+    """The app's per-account cache folder (`media/`, `thumbs/`); the app only reads files from there."""
+    root = os.environ.get("SHUTTLE_FILES_ROOT")
+    safe = "".join(c if (c.isascii() and (c.isalnum() or c in "_-")) else "_" for c in account_id)
+    folder = (Path(root) if root else data_dir() / "media_cache") / safe / sub
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def secure_mkdir(path: Path) -> None:

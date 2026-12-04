@@ -19,6 +19,7 @@ from typing import Any, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from shuttle_ipc import (
+    account_media_dir,
     account_dir,
     creds,
     data_dir,
@@ -184,15 +185,6 @@ def message_media(content: dict[str, Any]) -> Optional[dict[str, Any]]:
         facts["file_length"] = size
     thumb = (holder.get("minithumbnail") or {}).get("data")
     return {"facts": facts, "file": file, "thumb": thumb}
-
-
-def account_media_dir(account_id: str, sub: str) -> Path:
-    """The app's per-account cache folder (`media/`, `thumbs/`); the app only reads files from there."""
-    root = os.environ.get("SHUTTLE_FILES_ROOT")
-    safe = "".join(c if (c.isascii() and (c.isalnum() or c in "_-")) else "_" for c in account_id)
-    folder = (Path(root) if root else data_dir() / "media_cache") / safe / sub
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
 
 
 def find_tdjson() -> Optional[Path]:

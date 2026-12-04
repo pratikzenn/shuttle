@@ -332,6 +332,85 @@ export async function downloadMessageMediaAndWait(
   }
 }
 
+/** Counts and words of a shared Instagram post. A count Instagram did not send is absent. */
+export interface SocialFacts {
+  views?: number;
+  likes?: number;
+  comments?: number;
+  reposts?: number;
+  shares?: number;
+  saves?: number;
+  liked?: boolean;
+  saved?: boolean;
+  title?: string;
+  description?: string;
+  author_name?: string;
+  posted_at?: string;
+  /** The author turned public counts off. */
+  counts_hidden?: boolean;
+  /** Ids of the collections the post is saved in, when Instagram says. */
+  collections?: string[];
+}
+
+export interface SocialComment {
+  id: string;
+  author: string;
+  text: string;
+  at: string | null;
+  likes: number;
+  /** Number of replies under a top-level comment. */
+  replies: number;
+}
+
+export interface SocialCollection {
+  id: string;
+  name: string;
+}
+
+export type SocialOp =
+  | { kind: 'stats' | 'collections' }
+  | { kind: 'comments'; cursor?: string }
+  | { kind: 'replies'; comment_id: string; cursor?: string }
+  | { kind: 'like'; on: boolean }
+  | { kind: 'save'; on: boolean; collection?: string }
+  | { kind: 'comment'; text: string; reply_to?: string }
+  | { kind: 'share'; to: string[] };
+
+export interface SocialReply {
+  comments?: SocialComment[] | null;
+  posted?: SocialComment | null;
+  collections?: SocialCollection[] | null;
+  /** Cursor of the next page of comments or replies; empty at the end. */
+  next?: string | null;
+}
+
+/** Read or act on a shared post and wait for the network's answer. */
+export async function mediaSocial(
+  accountId: string, conversationId: string, messageId: string, op: SocialOp
+): Promise<SocialReply> {
+  if (!isTauri()) throw new Error('Only available in the desktop app');
+  const requestId = crypto.randomUUID();
+  let finish!: (reply: SocialReply) => void;
+  let fail!: (error: Error) => void;
+  const completed = new Promise<SocialReply>((resolve, reject) => { finish = resolve; fail = reject; });
+  const unlisten = await onShuttleEvent((event) => {
+    if (event.kind !== 'media.social' || event.payload.request_id !== requestId) return;
+    if (event.payload.error) fail(new Error(String(event.payload.error)));
+    else finish(event.payload as SocialReply);
+  });
+  const timeout = setTimeout(() => fail(new Error('Instagram did not answer in time')), 60000);
+  try {
+    const [reply] = await Promise.all([
+      completed,
+      invoke('media_social', { accountId, conversationId, messageId, op, requestId }),
+    ]);
+    return reply;
+  } finally {
+    clearTimeout(timeout);
+    unlisten();
+  }
+}
+
 export interface LinkPreview {
   url: string;
   title?: string;

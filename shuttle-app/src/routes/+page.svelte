@@ -97,11 +97,14 @@
   import QuickSwitch from '$lib/components/QuickSwitch.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
+  import CalendarView from '$lib/components/calendar/CalendarView.svelte';
+  import { calendarConversation } from '$lib/calendar/api';
   import StatusViewer from '$lib/components/StatusViewer.svelte';
   import ThreadView from '$lib/components/ThreadView.svelte';
   import { isTauri } from '$lib/mock';
   import UpdateNotice from '$lib/components/UpdateNotice.svelte';
   import UpdatesHome from '$lib/components/UpdatesHome.svelte';
+  import { RELOGIN_EVENT } from '$lib/relogin';
   import { isModKey, isTypingTarget } from '$lib/shortcuts';
   import { normalizeRichText } from '$lib/richText';
   import { captionText, isDownloadableMedia, resolveThumbUrl } from '$lib/messageMedia';
@@ -280,7 +283,7 @@
   /** Set while an existing account is being logged in again (not added). */
   let relogin = $state<{ accountId: string; connectorId: string; name: string } | null>(null);
   let mobileView = $state<'list' | 'thread'>('list');
-  let mobileTab = $state<'inbox' | 'settings'>('inbox');
+  let mobileTab = $state<'inbox' | 'calendar' | 'settings'>('inbox');
   // Newer release found by the launch check or the 6-hourly check. The popover opens only for
   // the launch check; a later find while the app runs shows just the dot on the settings button.
   let availableUpdate = $state<UpdateCheck | null>(null);
@@ -327,6 +330,9 @@
 
   const setupOnly = $derived(page.url.searchParams.get('setup') === '1');
   const settingsOpen = $derived(mobileTab === 'settings');
+  const calendarOpen = $derived(mobileTab === 'calendar');
+  /** Settings or the calendar takes the whole area beside the rail. */
+  const chatsHidden = $derived(settingsOpen || calendarOpen);
   const showWorkspaceFilter = $derived(workspaces.some((w) => !w.builtin));
   const showPriorityFilter = $derived(priorityGroups.length > 0);
   /**
@@ -448,6 +454,14 @@
     for (const item of items) {
       const acct = item.account_id ?? accountId;
       if (!acct) continue;
+      if (item.avatar_path) {
+        void resolveStatusThumb(item.avatar_path).then((url) => {
+          if (!url) return;
+          statusFeed = statusFeed.map((s) =>
+            s.account_id === acct && s.sender_id === item.sender_id ? { ...s, avatar_url: url } : s
+          );
+        });
+      }
       for (const post of item.posts ?? []) {
         if (!post.id) continue;
         const key = statusMediaKey(acct, post.id);
@@ -936,7 +950,25 @@
     await refresh();
   }
 
-  function selectMobileTab(tab: 'inbox' | 'settings') {
+  /** From a reminder, scheduled message or todo in the calendar to its chat. */
+  async function openChatFromCalendar(conversationId: string, messageId: string | null) {
+    try {
+      const conv =
+        conversations.find((c) => c.id === conversationId) ??
+        (await calendarConversation(conversationId));
+      mobileTab = 'inbox';
+      await openStartedChat(conv);
+      if (messageId) {
+        await tick();
+        await jumpToMessage(messageId);
+      }
+    } catch (e) {
+      console.error('open chat from calendar failed', e);
+      toast.error('That chat could not be opened');
+    }
+  }
+
+  function selectMobileTab(tab: 'inbox' | 'calendar' | 'settings') {
     mobileTab = tab;
     mobileView = 'list';
     selectedConversationId = null;
@@ -1134,6 +1166,16 @@
     showSetup = true;
   }
 
+  // Raised by a component deep in a chat whose request needs a new login.
+  $effect(() => {
+    function ask(event: Event) {
+      const account = accounts.find((a) => a.id === (event as CustomEvent<string>).detail);
+      if (account) startRelogin(account);
+    }
+    window.addEventListener(RELOGIN_EVENT, ask);
+    return () => window.removeEventListener(RELOGIN_EVENT, ask);
+  });
+
   async function handleRelogin(accountId: string, credentials: Record<string, string>) {
     connecting = true;
     setupError = null;
@@ -1143,7 +1185,8 @@
     authMessage = null;
     pendingAccountId = accountId;
     try {
-      await connectAccount(accountId, credentials);
+      const instagram = accounts.find((a) => a.id === accountId)?.connector_id === 'instagram';
+      await connectAccount(accountId, instagram ? { ...credentials, fresh_login: 'yes' } : credentials);
     } catch (e) {
       setupError = e instanceof Error ? e.message : String(e);
       connecting = false;
@@ -1258,7 +1301,8 @@
       y,
       [
         { id: 'edit', label: 'Edit account' },
-        ...(!account.disabled && ['awaiting_auth', 'disconnected', 'error'].includes(account.status)
+        // Instagram can ask for a new login while the account still shows as connected.
+        ...(!account.disabled && (account.connector_id === 'instagram' || ['awaiting_auth', 'disconnected', 'error'].includes(account.status))
           ? [{ id: 'relogin', label: 'Log in again' }]
           : []),
         { id: 'mute', label: account.muted ? 'Unmute account' : 'Mute account' },
@@ -1685,7 +1729,7 @@
       return;
     }
 
-    if (typing || quickSwitchOpen || settingsOpen || showSetup) return;
+    if (typing || quickSwitchOpen || chatsHidden || showSetup) return;
 
     if (key === '/') {
       e.preventDefault();
@@ -1822,7 +1866,7 @@
         setupError = typeof event.payload.message === 'string' ? event.payload.message : 'Connection failed';
         connecting = false;
       }
-      if (event.kind === 'media.downloaded') {
+      if (event.kind === 'media.downloaded' || event.kind === 'media.social') {
         const msg = event.payload.message as Message | undefined;
         if (msg && selectedConversationId === msg.conversation_id) {
           messages = messages.map((m) => (m.id === msg.id ? msg : m));
@@ -2106,7 +2150,7 @@
   </div>
 
   <main class="main" class:mobile-thread={mobileView === 'thread'}>
-    <div class="list-pane" class:hidden-mobile={mobileView === 'thread' || settingsOpen} class:hidden={settingsOpen}>
+    <div class="list-pane" class:hidden-mobile={mobileView === 'thread' || chatsHidden} class:hidden={chatsHidden}>
       <div class="org-filters" class:has-filters={showWorkspaceFilter || showPriorityFilter}>
         {#if showWorkspaceFilter}
           <select
@@ -2248,7 +2292,13 @@
       />
     </div>
 
-    <div class="thread-pane" class:hidden-mobile={mobileView === 'list' || settingsOpen} class:hidden={settingsOpen} class:extras-top={extrasTop}>
+    {#if calendarOpen}
+      <div class="calendar-pane">
+        <CalendarView onopenchat={openChatFromCalendar} />
+      </div>
+    {/if}
+
+    <div class="thread-pane" class:hidden-mobile={mobileView === 'list' || chatsHidden} class:hidden={chatsHidden} class:extras-top={extrasTop}>
       {#if !selectedConversation && !isPhone && hasUpdates}
         {@render updatesHome()}
       {:else}
@@ -2571,6 +2621,15 @@
     border-right: 1px solid var(--border-subtle);
   }
   .settings-pane.visible { display: flex; }
+  .calendar-pane {
+    display: flex;
+    flex: 1 1 0;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
   .relogin-banner {
     display: flex;
     align-items: center;

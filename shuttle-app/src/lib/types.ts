@@ -66,6 +66,10 @@ export interface StatusItem {
   from_me?: boolean;
   count?: number;
   posts?: StatusPost[];
+  /** Cached author picture, for authors who are not a loaded chat (Instagram stories). */
+  avatar_path?: string | null;
+  /** `avatar_path` resolved by the page into something the webview can draw. */
+  avatar_url?: string | null;
 }
 
 export interface Conversation {

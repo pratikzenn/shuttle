@@ -172,8 +172,9 @@ fn apply(fx: &Fx, remote: &str, f: &Fact) {
 
 #[test]
 fn same_facts_in_any_order_give_same_state() {
-    // Absolute times are fixed relative to one t0 shared by every run.
-    let t0 = Utc::now();
+    // Absolute times are fixed relative to one t0 shared by every run. It lies ahead of every
+    // run's inbox baseline (set when its database is created), however long the runs take.
+    let t0 = Utc::now() + Duration::hours(1);
     let ts = |s: i64| t0 + Duration::seconds(s);
     let ev_a = ConversationEvent {
         last_message_at: Some(ts(30)),
@@ -2733,5 +2734,16 @@ fn alias_lookup_only_reads_chats_that_have_aliases() {
         plan.iter()
             .any(|step| step.contains("idx_conversations_aliased")),
         "{plan:?}"
+    );
+}
+
+#[test]
+fn a_shared_post_preview_names_the_post_instead_of_its_link() {
+    let url = "https://www.instagram.com/reel/AbCdE12345/";
+    let meta = json!({"media_type": "video", "share_url": url, "share_kind": "reel", "share_author": "someone"});
+    assert_eq!(message_preview(url, &meta), "🎬 Reel from @someone");
+    assert_eq!(
+        message_preview(&format!("look at this\n{url}"), &meta),
+        "look at this"
     );
 }

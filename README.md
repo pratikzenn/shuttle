@@ -12,6 +12,7 @@ Shuttle aims to be the **no-thought answer** for low resource use: fast and resp
 - **Native notifications** with quiet hours and per-account / per-chat mute; read receipts off until you opt in
 - **Organization** — workspaces, priority groups, per-chat notes (optionally with a timer or alarm), and todos that can quote a message
 - **Routing** — forward between chats or accounts, delayed send, scheduled messages
+- **Calendar** — Week, Month and Agenda views; add events, tasks and repeating reminders locally or into Google calendars from several accounts, next to your chat reminders, scheduled messages and todos ([details](docs/calendar.md))
 - **Themes** — system light/dark, bundled presets, or pasted CSS
 - **Daily-driver chrome** — system tray (close-to-tray), Ctrl/Cmd+K quick switch, keyboard shortcuts
 - **Account sleep** — idle connectors hibernate after a few minutes; wake when you open that account (distinct from disable)
@@ -157,6 +158,7 @@ Desktop notifications use D-Bus (`notify-rust`). Cinnamon / GNOME / KDE already 
 | [docs/overview.md](docs/overview.md) | Architecture and principles |
 | [docs/core.md](docs/core.md) | Protocol, data model, Tauri commands |
 | [docs/storage.md](docs/storage.md) | Where files live and how they are protected |
+| [docs/calendar.md](docs/calendar.md) | Calendar setup, sign-in and sync |
 | [docs/platforms.md](docs/platforms.md) | OS / CPU matrix and packaging |
 | [docs/licensing.md](docs/licensing.md) | AGPL-3.0, commercial licensing and third-party licenses |
 | [docs/roadmap.md](docs/roadmap.md) | Remaining work |

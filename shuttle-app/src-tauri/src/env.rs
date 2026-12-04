@@ -47,6 +47,20 @@ pub fn telegram_api_credentials() -> Option<(String, String)> {
     Some((id, hash))
 }
 
+/// Shuttle's own Google OAuth "Desktop app" client, and its secret when it has one. Without it
+/// the calendar sign-in asks for the person's own.
+pub fn google_oauth_client() -> Option<(String, Option<String>)> {
+    let id = runtime_or_embedded(
+        "SHUTTLE_GOOGLE_CLIENT_ID",
+        option_env!("SHUTTLE_GOOGLE_CLIENT_ID"),
+    )?;
+    let secret = runtime_or_embedded(
+        "SHUTTLE_GOOGLE_CLIENT_SECRET",
+        option_env!("SHUTTLE_GOOGLE_CLIENT_SECRET"),
+    );
+    Some((id, secret))
+}
+
 pub fn posthog_host() -> String {
     runtime_or_embedded("POSTHOG_HOST", option_env!("SHUTTLE_POSTHOG_HOST"))
         .unwrap_or_else(|| "https://eu.i.posthog.com".into())

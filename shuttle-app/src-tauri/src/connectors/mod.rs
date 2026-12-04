@@ -1476,6 +1476,56 @@ impl ConnectorManager {
         Ok(true)
     }
 
+    /// Ask for a shared post's counts, or act on it. `share` targets are Shuttle conversation
+    /// ids of the same account.
+    pub fn media_social(
+        &self,
+        account_id: &str,
+        conversation_id: &str,
+        message_id: &str,
+        mut op: serde_json::Value,
+        request_id: &str,
+    ) -> Result<(), String> {
+        let conv = self
+            .db
+            .get_conversation(conversation_id)
+            .map_err(|e| e.to_string())?;
+        let account = self.db.get_account(account_id).map_err(|e| e.to_string())?;
+        if account.connector_id != "instagram" || conv.account_id != account_id {
+            return Err("This network does not support that action".into());
+        }
+        let msg = self
+            .db
+            .get_message(conversation_id, message_id)
+            .map_err(|e| e.to_string())?;
+        let remote_id = msg
+            .remote_id
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "Message has no remote id".to_string())?;
+        if let Some(targets) = op.get_mut("to").and_then(|v| v.as_array_mut()) {
+            for target in targets {
+                let chat = self
+                    .db
+                    .get_conversation(target.as_str().unwrap_or_default())
+                    .map_err(|e| e.to_string())?;
+                if chat.account_id != account_id {
+                    return Err("That chat belongs to another account".into());
+                }
+                *target = serde_json::Value::String(chat.remote_id);
+            }
+        }
+        self.send_to_connector(
+            account_id,
+            &ConnectorRequest::MediaSocial {
+                account_id: account_id.to_string(),
+                conversation_id: conv.remote_id,
+                message_id: remote_id,
+                op,
+                request_id: request_id.to_string(),
+            },
+        )
+    }
+
     pub fn download_status_media(&self, account_id: &str, message_id: &str) -> Result<(), String> {
         if message_id.trim().is_empty() {
             return Err("Missing status message id".into());
@@ -2621,6 +2671,29 @@ async fn handle_connector_event(
                     }),
                 });
             }
+        }
+        "media.social" => {
+            let jid = value_to_string(payload.get("conversation_id")).unwrap_or_default();
+            let message_id = value_to_string(payload.get("message_id")).unwrap_or_default();
+            if jid.is_empty() || message_id.is_empty() {
+                return;
+            }
+            let patch = match payload.get("social") {
+                Some(social) => serde_json::json!({ "social": social }),
+                None => serde_json::json!({}),
+            };
+            let msg = db
+                .merge_message_metadata_by_remote(account_id, &jid, &message_id, &patch)
+                .ok()
+                .flatten();
+            // The rest of the answer (comments, collections, cursor, error) goes through as is.
+            let mut reply = payload.as_object().cloned().unwrap_or_default();
+            reply.insert("account_id".into(), account_id.into());
+            reply.insert("message".into(), serde_json::json!(msg));
+            let _ = event_tx.send(AppEvent {
+                kind: "media.social".into(),
+                payload: serde_json::Value::Object(reply),
+            });
         }
         "media.downloaded" => {
             let jid = value_to_string(payload.get("conversation_id")).unwrap_or_default();

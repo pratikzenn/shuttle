@@ -142,6 +142,7 @@ pub fn migrate_catalog(conn: &Connection) -> rusqlite::Result<()> {
     add_column(conn, "chat_todos", "message_snippet TEXT")?;
     migrate_org_defaults(conn)?;
     super::notes::migrate_catalog(conn)?;
+    super::planner::migrate_catalog(conn)?;
     Ok(())
 }
 

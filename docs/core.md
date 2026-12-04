@@ -410,6 +410,8 @@ The core forwards internal events to the frontend via Tauri `emit("shuttle-event
 | `message.removed` | A send duplicated a message already stored so its local row was deleted, or the message was deleted for this account | `account_id`, `conversation_id`, `message_id` |
 | `message.reactions` | Reactions on stored messages changed (live reaction, removal or replacement). Not sent for a large history import; the next message-list load shows those | `account_id`, `conversation_id`, `updates[]` of `{remote_id, reactions[]}` (the full new groups for that message) |
 | `reminder.fired` | Due note timer/alarm delivered | `note_id`, `conversation_id`, `account_id` |
+| `calendar.changed` | A calendar account was added, removed or synced with changes | `calendar_account_id` |
+| `calendar.alert` | A calendar notification came due | `id` |
 | `scheduled_message.sent` | Queued outbound message dispatched | `scheduled_message_id`, `conversation_id`, `account_id` |
 | *(passthrough)* | Other sidecar events | `account_id`, `data` |
 
@@ -427,7 +429,7 @@ listen<{ kind: string; payload: unknown }>('shuttle-event', (e) => {
 
 ## Tauri commands
 
-All commands are registered in `lib.rs` and implemented in `commands.rs`.
+All commands are registered in `lib.rs` and implemented in `commands.rs`, except the calendar ones (`calendar_*`, in `calendar/commands.rs`; see [calendar.md](calendar.md)).
 
 | Command | Args | Returns | Notes |
 |---------|------|---------|-------|

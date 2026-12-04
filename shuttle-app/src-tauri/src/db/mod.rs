@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 mod chat;
 mod notes;
+mod planner;
 mod reactions;
 mod replies;
 mod schema;
@@ -2295,7 +2296,29 @@ pub fn message_preview(body: &str, metadata: &serde_json::Value) -> String {
         .get("media_type")
         .and_then(|v| v.as_str())
         .map(|s| s.to_lowercase());
-    let text = body.trim();
+    let mut text = body.trim().to_string();
+    // A shared post or reel carries its permalink in the body; the preview names it instead.
+    if let Some(url) = metadata
+        .get("share_url")
+        .and_then(|v| v.as_str())
+        .filter(|u| !u.is_empty())
+    {
+        text = text.replace(url, "").trim().to_string();
+        if text.is_empty() {
+            let kind = metadata.get("share_kind").and_then(|v| v.as_str());
+            let label = match kind {
+                Some("reel") => "🎬 Reel",
+                Some("video") => "🎬 Video",
+                Some("story") => "Story",
+                _ => "📷 Post",
+            };
+            return match metadata.get("share_author").and_then(|v| v.as_str()) {
+                Some(author) if !author.is_empty() => format!("{label} from @{author}"),
+                _ => label.to_string(),
+            };
+        }
+    }
+    let text = text.as_str();
     if let Some(media) = media_type {
         let label = match media.as_str() {
             "image" | "photo" => "📷 Photo",

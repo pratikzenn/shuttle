@@ -9,6 +9,26 @@ Versions **0.0.1–0.0.9** reconstruct the development history from Cursor agent
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
+### Added
+- Calendar: add your own events, tasks and reminders, with no account needed or straight into a connected Google calendar. One time or repeating (daily on chosen weekdays, weekly, or monthly on chosen days), once or several times a day, with a notification, tagged people from your chats and contacts, a meeting link, a location or Google Maps link and a description. Tags are never sent or invited.
+- Calendar: a new Calendar button in the sidebar opens a Week view, with Month and Agenda views beside it, and shows the calendars of any number of Google accounts, with a colour and on/off switch per calendar, Personal and Work groups, event details and Join buttons. Chat reminders, scheduled messages and dated todos appear in the same view and open their chat; none of that is sent anywhere. Sign-in opens your browser. Shuttle needs a Google OAuth client, either built in (`SHUTTLE_GOOGLE_CLIENT_ID` / `SHUTTLE_GOOGLE_CLIENT_SECRET`) or your own; see [docs/calendar.md](docs/calendar.md).
+- Instagram posts, reels and shared stories in a chat show as native cards: picture, author and caption, with the video playing in Shuttle's own player after a click and "Open on Instagram" for the original. Photos, videos and voice messages sent directly in a DM show too. A carousel shows its first slide.
+- Beside a shared Instagram post or reel: author, title, description and the counts of views, likes, comments, reposts, shares and saves, with like, save into "Saved" or one of your collections, comment threads (read, page through, view replies, reply) in a movable window, share to your Instagram chats and copy link. Instagram does not send every count; a missing one shows as "—". Reposting opens Instagram. Details load when the post is downloaded or when you ask for them.
+- Instagram stories appear on the Updates screen, like WhatsApp status, and play in the same viewer. The list refreshes every 15 minutes and covers up to 40 accounts. Viewing a story in Shuttle does not report it as seen.
+
+### Fixed
+- Instagram: direct chats in the conversation list now show the person's profile picture instead of their initials.
+- A network whose components are all installed no longer needs the component manifest to start. After an app update, accounts could fail with "Component manifest URL not configured" although nothing had to be downloaded.
+- Instagram: when Instagram answers that the account was logged out, it is now shown as signed out and Shuttle stops asking, instead of staying "connected" and retrying.
+- Instagram: while Instagram refuses the inbox until a login is confirmed, Shuttle now waits 5 minutes, then longer (up to an hour), instead of asking every minute, and logs the reason Instagram gave.
+- Instagram: when Instagram asked to confirm the login there was no way to sign in again. The error now has a "Log in again" button, the account's right-click menu always offers it, it starts a new session, and an account whose session is gone is shown as signed out. A security challenge can no longer make the connector wait for terminal input.
+- Instagram: a shared reel often could not play, because Instagram's embedded player only offered "Watch on Instagram".
+- Instagram: the connector now accepts requests (such as a media download) while the first history sync is still running.
+- `npm run tauri dev` runs the repo's connector scripts even when an installed build has downloaded its own.
+- Long sign-in tokens are split across several keyring entries, because Windows Credential Manager holds only 2560 bytes per entry. When a keyring save fails, the older keyring entry no longer wins over the newer value saved to the fallback file.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added
